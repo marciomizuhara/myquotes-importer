@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importer.config import ENABLE_VOCABULARY_TRANSLATION
 from importer.persistence.vocabulary_cache import VocabularyCache
 from importer.services.translation_service import TranslationService
 
@@ -78,31 +79,39 @@ def import_vocabulary(vocabularies_detected: list[dict]):
             translation = None
             translated_word = None
 
-            # 🔹 traduz trecho (sentence)
-            if text_en:
+            if ENABLE_VOCABULARY_TRANSLATION:
+
+                # 🔹 traduz trecho (sentence)
+                if text_en:
+                    try:
+                        translation = TranslationService.translate_to_pt_br(text_en)
+                        print(
+                            f"🌍 ETL | Translated text | "
+                            f"Book: {book.title} | Word: {word}"
+                        )
+                    except Exception as e:
+                        print(
+                            f"⚠️ ETL | Text translation failed | "
+                            f"Book: {book.title} | Word: {word} | {e}"
+                        )
+
+                # 🔹 traduz termo isolado
                 try:
-                    translation = TranslationService.translate_to_pt_br(text_en)
+                    translated_word = TranslationService.translate_to_pt_br(word)
                     print(
-                        f"🌍 ETL | Translated text | "
-                        f"Book: {book.title} | Word: {word}"
+                        f"🌍 ETL | Translated word | "
+                        f"Book: {book.title} | {word} → {translated_word}"
                     )
                 except Exception as e:
                     print(
-                        f"⚠️ ETL | Text translation failed | "
+                        f"⚠️ ETL | Word translation failed | "
                         f"Book: {book.title} | Word: {word} | {e}"
                     )
 
-            # 🔹 traduz termo isolado
-            try:
-                translated_word = TranslationService.translate_to_pt_br(word)
+            else:
                 print(
-                    f"🌍 ETL | Translated word | "
-                    f"Book: {book.title} | {word} → {translated_word}"
-                )
-            except Exception as e:
-                print(
-                    f"⚠️ ETL | Word translation failed | "
-                    f"Book: {book.title} | Word: {word} | {e}"
+                    f"⏸️ ETL | Translation bypassed | "
+                    f"Book: {book.title} | Word: {word}"
                 )
 
             vocab = Vocabulary(

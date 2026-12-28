@@ -25,3 +25,8 @@ BACKUP_DIR = Path(r"C:\Users\marci\Desktop\myclippings_backup")
 # Import rules
 # -------------------------------
 CUTOFF_BOOK_ID = 63
+
+# -------------------------------
+# Vocabulary translation
+# -------------------------------
+ENABLE_VOCABULARY_TRANSLATION = False
