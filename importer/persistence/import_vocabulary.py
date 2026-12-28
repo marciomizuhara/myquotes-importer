@@ -31,6 +31,9 @@ def import_vocabulary(vocabularies_detected: list[dict]):
             for b in Book.query.all()
         }
 
+        pending = []
+        confirmed_keys = []
+        queued_keys = set()
         for v in vocabularies_detected:
             book_title = (v.get("book") or "").strip()
             if not book_title:
@@ -65,12 +68,17 @@ def import_vocabulary(vocabularies_detected: list[dict]):
                 continue
 
             # ✅ evita duplicata no DB também (mesma chave lógica)
+            key = (book.id, int(loc_start))
+            if key in queued_keys:
+                skipped += 1
+                continue
+
             existing_vocab = Vocabulary.query.filter(
                 Vocabulary.book_id == book.id,
                 Vocabulary.location_start == int(loc_start)
             ).first()
             if existing_vocab:
-                vocab_cache.mark(book_title, int(loc_start))
+                confirmed_keys.append((book_title, int(loc_start)))
                 skipped += 1
                 continue
 
@@ -78,41 +86,6 @@ def import_vocabulary(vocabularies_detected: list[dict]):
 
             translation = None
             translated_word = None
-
-            if ENABLE_VOCABULARY_TRANSLATION:
-
-                # 🔹 traduz trecho (sentence)
-                if text_en:
-                    try:
-                        translation = TranslationService.translate_to_pt_br(text_en)
-                        print(
-                            f"🌍 ETL | Translated text | "
-                            f"Book: {book.title} | Word: {word}"
-                        )
-                    except Exception as e:
-                        print(
-                            f"⚠️ ETL | Text translation failed | "
-                            f"Book: {book.title} | Word: {word} | {e}"
-                        )
-
-                # 🔹 traduz termo isolado
-                try:
-                    translated_word = TranslationService.translate_to_pt_br(word)
-                    print(
-                        f"🌍 ETL | Translated word | "
-                        f"Book: {book.title} | {word} → {translated_word}"
-                    )
-                except Exception as e:
-                    print(
-                        f"⚠️ ETL | Word translation failed | "
-                        f"Book: {book.title} | Word: {word} | {e}"
-                    )
-
-            else:
-                print(
-                    f"⏸️ ETL | Translation bypassed | "
-                    f"Book: {book.title} | Word: {word}"
-                )
 
             vocab = Vocabulary(
                 book_id=book.id,
@@ -129,6 +102,9 @@ def import_vocabulary(vocabularies_detected: list[dict]):
             )
 
             db.session.add(vocab)
+            pending.append(vocab)
+            queued_keys.add(key)
+            confirmed_keys.append((book_title, int(loc_start)))
             inserted += 1
 
             print(
@@ -138,14 +114,36 @@ def import_vocabulary(vocabularies_detected: list[dict]):
                 f"Location: {vocab.location_start}-{vocab.location_end}"
             )
 
+        if ENABLE_VOCABULARY_TRANSLATION:
+            for start in range(0, len(pending), 20):
+                batch = pending[start:start + 20]
+                try:
+                    results = TranslationService.translate_batch([
+                        {"word": vocab.word, "text": vocab.text}
+                        for vocab in batch
+                    ])
+                    if len(results) != len(batch):
+                        raise ValueError("Unexpected translation count")
+                    for vocab, result in zip(batch, results):
+                        vocab.translation = result["translation"] or None
+                        vocab.translated_word = result["translated_word"]
+                        print(
+                            f"🌍 ETL | Translated | "
+                            f"{vocab.word} → {vocab.translated_word}"
+                        )
+                except Exception as e:
+                    print(
+                        f"⚠️ ETL | Translation batch failed | "
+                        f"{len(batch)} pending | {e}"
+                    )
+        elif pending:
+            print(f"⏸️ ETL | Translation bypassed | {len(pending)} records")
+
         db.session.commit()
 
         # ✅ só marca cache depois do commit
-        for v in vocabularies_detected:
-            book_title = (v.get("book") or "").strip()
-            loc_start = v.get("location_start")
-            if book_title and loc_start is not None:
-                vocab_cache.mark(book_title, int(loc_start))
+        for book_title, loc_start in confirmed_keys:
+            vocab_cache.mark(book_title, loc_start)
 
         # ✅ persiste o cache
         vocab_cache.save()

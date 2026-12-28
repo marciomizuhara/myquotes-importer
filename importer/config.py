@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 # -------------------------------
@@ -29,4 +30,18 @@ CUTOFF_BOOK_ID = 63
 # -------------------------------
 # Vocabulary translation
 # -------------------------------
-ENABLE_VOCABULARY_TRANSLATION = False
+# Load only the Gemini key from the local .env file.
+# An existing environment variable takes precedence.
+_env_file = BASE_DIR / ".env"
+if not os.getenv("GEMINI_API_KEY", "").strip() and _env_file.is_file():
+    for _line in _env_file.read_text(encoding="utf-8-sig").splitlines():
+        _name, _sep, _value = _line.strip().partition("=")
+        if _sep and _name.strip() == "GEMINI_API_KEY":
+            _value = _value.strip()
+            if len(_value) >= 2 and _value[0] == _value[-1] and _value[0] in ("'", '"'):
+                _value = _value[1:-1]
+            if _value:
+                os.environ["GEMINI_API_KEY"] = _value
+            break
+
+ENABLE_VOCABULARY_TRANSLATION = True
