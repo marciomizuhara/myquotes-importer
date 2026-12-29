@@ -2,7 +2,7 @@ import pandas as pd
 
 from app import app, db
 from models import Book, Quote
-from importer.config import EXCEL_FILE
+from importer.config import EXCEL_FILE, CUTOFF_BOOK_ID
 from importer.persistence.cache import load_cache, save_cache
 from importer.processing.author_normalizer import normalize_author
 
@@ -20,7 +20,6 @@ def import_from_excel(ratings_detected):
         updated = 0
         skipped = 0
 
-        CUTOFF_BOOK_ID = 63
 
         existing_books = {
             b.title.lower(): b

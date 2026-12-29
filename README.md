@@ -38,7 +38,7 @@ The importer follows a clear, staged ETL design:
    - Applies caching only after successful commits
 
 4. **Backup**
-   - Generates a SQL backup of the database after a successful pipeline run
+   - SQL backup after a successful run (currently disabled in `import_excel.py`; uncomment `backup_db()` to re-enable)
 
 ---
 
@@ -73,7 +73,7 @@ A successful run will:
 - Process and normalize highlights
 - Import quotes and ratings
 - Import vocabulary entries
-- Generate a database backup
+- (Optional, currently disabled) generate a database backup
 
 ## Relationship to MyQuotes
 

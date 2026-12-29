@@ -1,7 +1,9 @@
 from pathlib import Path
 import json
 
-CACHE_FILE = Path("data/vocabulary_cache.json")
+from importer.config import DATA_DIR
+
+CACHE_FILE = DATA_DIR / "vocabulary_cache.json"
 
 
 class VocabularyCache:
@@ -22,6 +24,7 @@ class VocabularyCache:
         if not self._dirty and self.path.exists():
             return
 
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(
             json.dumps(self._data, ensure_ascii=False, indent=2),
             encoding="utf-8",
