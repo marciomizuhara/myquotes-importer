@@ -1,3 +1,4 @@
+import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 BACKUP_DIR = Path("db_backups")
 BACKUP_DIR.mkdir(exist_ok=True)
 
-SUPABASE_URL = "postgresql://USER:PASSWORD@HOST:5432/postgres"
+SUPABASE_URL = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
 
 def backup_db():
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
